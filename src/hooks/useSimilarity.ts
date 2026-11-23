@@ -17,6 +17,7 @@ export function useSimilarity(
     ignoredColumns: [],
     applyIgnoredToLevel1And2: false,
     sortByGroup: false,
+    showRepeatedChips: false, // Default OFF sesuai Fase 4
   });
 
   const [isLoaded, setIsLoaded] = useState(false);
@@ -28,7 +29,16 @@ export function useSimilarity(
       if (stored) {
         const parsed = JSON.parse(stored);
         if (Array.isArray(parsed)) {
-          setOptions((prev) => ({ ...prev, ignoredColumns: parsed }));
+          // Sanitasi kolom: pastikan kolom yang diabaikan benar-benar ada di tabel saat ini
+          // dan tidak mengabaikan 100% kolom tabel
+          const colSet = new Set(columns);
+          const validCols = parsed.filter((c) => colSet.has(c));
+          if (columns.length > 0 && validCols.length >= columns.length) {
+            // Jika mengabaikan semua kolom, reset agar data tidak rusak
+            setOptions((prev) => ({ ...prev, ignoredColumns: [] }));
+          } else {
+            setOptions((prev) => ({ ...prev, ignoredColumns: validCols }));
+          }
         }
       }
     } catch (e) {
@@ -36,7 +46,7 @@ export function useSimilarity(
     } finally {
       setIsLoaded(true);
     }
-  }, [storageKey]);
+  }, [storageKey, columns]);
 
   // Simpan ignoredColumns ke localStorage saat berubah
   const saveIgnoredColumns = useCallback(
@@ -90,6 +100,17 @@ export function useSimilarity(
     setOptions((prev) => ({ ...prev, sortByGroup: val }));
   };
 
+  const toggleShowRepeatedChips = () => {
+    setOptions((prev) => ({
+      ...prev,
+      showRepeatedChips: !prev.showRepeatedChips,
+    }));
+  };
+
+  const setShowRepeatedChips = (val: boolean) => {
+    setOptions((prev) => ({ ...prev, showRepeatedChips: val }));
+  };
+
   // Kalkulasi analisis kesamaan dengan memoization agar non-blocking
   const analysisResult: SimilarityAnalysisResult = useMemo(() => {
     return analyzeSimilarity(rows, columns, options);
@@ -105,6 +126,8 @@ export function useSimilarity(
     clearIgnoredColumns,
     setApplyIgnoredToLevel1And2,
     setSortByGroup,
+    toggleShowRepeatedChips,
+    setShowRepeatedChips,
     isLoaded,
   };
 }

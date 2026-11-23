@@ -97,7 +97,42 @@ function normalizeObjectOrArray(obj: object): unknown {
 }
 
 /**
- * Menghasilkan kunci string yang stabil (valueKey) untuk keperluan hashing / Map lookup.
+ * Serialisasi JSON yang stabil dan rekursif dengan key terurut di setiap kedalaman.
+ * Tidak pernah membuang key nested dan tidak pernah menghasilkan [object Object].
+ */
+export function stableStringifyRecursive(obj: unknown): string {
+  if (obj === undefined) {
+    return 'undefined';
+  }
+  if (obj === null) {
+    return 'null';
+  }
+  if (typeof obj === 'number') {
+    return Number.isNaN(obj) ? 'NaN' : String(Number(obj));
+  }
+  if (typeof obj === 'boolean') {
+    return obj ? 'true' : 'false';
+  }
+  if (typeof obj === 'string') {
+    return JSON.stringify(obj);
+  }
+  if (Array.isArray(obj)) {
+    return `[${obj.map(stableStringifyRecursive).join(',')}]`;
+  }
+  if (typeof obj === 'object') {
+    const record = obj as Record<string, unknown>;
+    const sortedKeys = Object.keys(record).sort();
+    const entries = sortedKeys.map(
+      (k) => `${JSON.stringify(k)}:${stableStringifyRecursive(record[k])}`
+    );
+    return `{${entries.join(',')}}`;
+  }
+  return JSON.stringify(String(obj));
+}
+
+/**
+ * Menghasilkan kunci string yang stabil (valueKey) dengan prefix tipe untuk mencegah
+ * benturan antara tipe berbeda (misal 1 vs "1").
  * Nilai yang secara semantik "sama" menurut normalizeForCompare akan menghasilkan string yang persis sama.
  */
 export function valueKey(value: unknown): string {
@@ -105,50 +140,34 @@ export function valueKey(value: unknown): string {
   if (value === null) return '__NULL_VAL__';
 
   if (typeof value === 'number') {
-    return `num:${Number(value)}`;
+    return `n:${Number.isNaN(value) ? 'NaN' : Number(value)}`;
   }
 
   if (typeof value === 'boolean') {
-    return `bool:${value}`;
+    return `b:${value}`;
   }
 
   if (typeof value === 'string') {
     const trimmed = value.trim();
-    // Cek apakah string berisi JSON bertingkat
+    // Cek apakah string berisi JSON bertingkat (object/array)
     const parsed = deepParseString(trimmed);
     if (parsed.isParsed && typeof parsed.value === 'object' && parsed.value !== null) {
-      return `json:${stableStringify(normalizeObjectOrArray(parsed.value))}`;
+      return `j:${stableStringifyRecursive(normalizeObjectOrArray(parsed.value))}`;
     }
-    return `str:${trimmed}`;
+    return `s:${trimmed}`;
   }
 
   if (typeof value === 'object') {
-    return `obj:${stableStringify(normalizeObjectOrArray(value))}`;
+    return `o:${stableStringifyRecursive(normalizeObjectOrArray(value))}`;
   }
 
-  return `raw:${String(value)}`;
-}
-
-/**
- * Serialisasi JSON yang stabil dengan key terurut
- */
-function stableStringify(obj: unknown): string {
-  if (obj === null || typeof obj !== 'object') {
-    return JSON.stringify(obj);
-  }
-  if (Array.isArray(obj)) {
-    return `[${obj.map(stableStringify).join(',')}]`;
-  }
-  const keys = Object.keys(obj as Record<string, unknown>).sort();
-  const entries = keys.map(
-    (k) => `${JSON.stringify(k)}:${stableStringify((obj as Record<string, unknown>)[k])}`
-  );
-  return `{${entries.join(',')}}`;
+  return `r:${String(value)}`;
 }
 
 /**
  * Level 1: Analisis kolom untuk menemukan parameter yang sama di SELURUH baris.
  * Memeriksa apakah key ada di setiap baris dan semua nilainya memiliki valueKey identik.
+ * Syarat: Tabel harus memiliki minimal 2 baris (rows.length >= 2).
  */
 export function analyzeColumns(
   rows: Record<string, unknown>[],
@@ -163,7 +182,8 @@ export function analyzeColumns(
   const level1IdenticalColumns = new Set<string>();
   const level1NullColumns = new Set<string>();
 
-  if (rows.length === 0) {
+  // Guard: Tabel dengan kurang dari 2 baris tidak memiliki perbandingan kesamaan
+  if (rows.length < 2) {
     return { level1Columns, level1IdenticalColumns, level1NullColumns };
   }
 
@@ -175,7 +195,7 @@ export function analyzeColumns(
   for (const col of columns) {
     if (ignoredSet.has(col)) continue;
 
-    // Periksa apakah key ada di setiap baris
+    // Periksa apakah key ada di setiap baris secara langsung (direct property access)
     let hasKeyInAll = true;
     for (const r of rows) {
       if (!Object.prototype.hasOwnProperty.call(r, col) || r[col] === undefined) {
@@ -255,7 +275,7 @@ export function findRepeatedValues(
       valueMap.get(key)!.rowIndices.push(rowIndex);
     });
 
-    // Ambil nilai yang muncul di >= 2 baris
+    // Ambil nilai yang muncul di >= 2 baris dan < total baris
     const repeatedGroups: RepeatedValueGroup[] = [];
     const cellColors = new Map<number, string>();
     const cellTooltips = new Map<number, string>();
@@ -273,7 +293,7 @@ export function findRepeatedValues(
           colorClass,
         });
 
-        // Buat tooltip ramah untuk tiap baris dalam grup ini
+        // Buat tooltip informatif untuk tiap baris dalam grup ini
         const rowLabels = data.rowIndices.map((i) => `#${i + 1}`).join(', ');
         data.rowIndices.forEach((rIdx) => {
           cellColors.set(rIdx, colorClass);
@@ -297,7 +317,7 @@ export function findRepeatedValues(
 
 /**
  * Deteksi otomatis kolom yang nilainya selalu unik di seluruh baris
- * (misal GRPONo, DocEntryGRPO).
+ * (misal GRPONo, DocEntryGRPO, ID).
  */
 export function detectUniqueColumns(
   rows: Record<string, unknown>[],
@@ -328,8 +348,11 @@ export function detectUniqueColumns(
 }
 
 /**
- * Menghitung tingkat kemiripan antara dua baris berdasarkan field-field yang dihitung
- * (union key kedua baris di luar kolom yang diabaikan).
+ * Menghitung tingkat kemiripan antara dua baris berdasarkan field-field yang dievaluasi.
+ *
+ * Denominator dihitung dari kolom-kolom yang ada (tidak undefined) di baris A atau baris B.
+ * Jika evaluatedColumns kosong atau tidak ada data yang relevan, kemiripan adalah 0 (BUKAN 1).
+ * Dua field dianggap cocok HANYA JIKA keduanya ada dan menghasilkan valueKey yang sama persis.
  */
 export function rowSimilarity(
   rowA: Record<string, unknown>,
@@ -341,16 +364,31 @@ export function rowSimilarity(
   totalCount: number;
   differentFields: string[];
 } {
-  if (evaluatedColumns.length === 0) {
-    return { similarity: 1, matchingCount: 0, totalCount: 0, differentFields: [] };
+  if (!evaluatedColumns || evaluatedColumns.length === 0) {
+    return { similarity: 0, matchingCount: 0, totalCount: 0, differentFields: [] };
+  }
+
+  // Saring kolom yang minimal ada di salah satu baris (rowA atau rowB)
+  const activeColumns = evaluatedColumns.filter(
+    (col) => rowA[col] !== undefined || rowB[col] !== undefined
+  );
+
+  if (activeColumns.length === 0) {
+    return { similarity: 0, matchingCount: 0, totalCount: 0, differentFields: [] };
   }
 
   let matchingCount = 0;
   const differentFields: string[] = [];
 
-  for (const col of evaluatedColumns) {
+  for (const col of activeColumns) {
     const valA = rowA[col];
     const valB = rowB[col];
+
+    // Jika salah satu baris tidak punya kolom ini, nilainya jelas beda
+    if (valA === undefined || valB === undefined) {
+      differentFields.push(col);
+      continue;
+    }
 
     if (valueKey(valA) === valueKey(valB)) {
       matchingCount++;
@@ -359,42 +397,33 @@ export function rowSimilarity(
     }
   }
 
-  const similarity = matchingCount / evaluatedColumns.length;
+  const similarity = matchingCount / activeColumns.length;
   return {
     similarity,
     matchingCount,
-    totalCount: evaluatedColumns.length,
+    totalCount: activeColumns.length,
     differentFields,
   };
 }
 
 /**
- * Struktur data Disjoint-Set Union (Union-Find) untuk mengelompokkan baris mirip
+ * Normalisasi nilai threshold dari input UI (bisa 0..1 atau 50..100) menjadi fraksi 0..1
  */
-class UnionFind {
-  parent: number[];
-
-  constructor(size: number) {
-    this.parent = Array.from({ length: size }, (_, i) => i);
+export function normalizeThreshold(rawThreshold: number): number {
+  if (typeof rawThreshold !== 'number' || Number.isNaN(rawThreshold)) {
+    return 0.9;
   }
-
-  find(i: number): number {
-    if (this.parent[i] === i) return i;
-    this.parent[i] = this.find(this.parent[i]);
-    return this.parent[i];
+  if (rawThreshold > 1) {
+    return Math.min(Math.max(rawThreshold / 100, 0), 1);
   }
-
-  union(i: number, j: number) {
-    const rootI = this.find(i);
-    const rootJ = this.find(j);
-    if (rootI !== rootJ) {
-      this.parent[rootI] = rootJ;
-    }
-  }
+  return Math.min(Math.max(rawThreshold, 0), 1);
 }
 
 /**
- * Level 3: Mengelompokkan baris kembar / hampir kembar (mirip >= ambang)
+ * Level 3: Mengelompokkan baris kembar / hampir kembar (mirip >= ambang batas).
+ * Menggunakan Complete Linkage Clustering:
+ * Suatu baris hanya boleh bergabung ke dalam sebuah grup jika memiliki kemiripan >= threshold
+ * dengan SETIAP anggota yang sudah ada di grup tersebut (pairwise complete linkage).
  */
 export function groupSimilarRows(
   rows: Record<string, unknown>[],
@@ -413,18 +442,21 @@ export function groupSimilarRows(
   }
 
   // Kolom yang dievaluasi = kolom tabel dikurangi kolom yang diabaikan
-  const ignoredSet = new Set(options.ignoredColumns);
+  const ignoredSet = new Set(options.ignoredColumns || []);
   const evaluatedColumns = columns.filter((c) => !ignoredSet.has(c));
 
   if (evaluatedColumns.length === 0) {
     return { groups, rowSimilarityMap };
   }
 
+  const threshold = normalizeThreshold(options.threshold);
   const n = rows.length;
-  const uf = new UnionFind(n);
 
-  // Jika data sangat besar (> 1000 baris), batasi perbandingan n^2 ke exact match hash
+  // Jika data sangat besar (> 1000 baris), batasi perbandingan ke exact match hash
   const isLargeDataset = n > maxExactRowsLimit;
+
+  // Daftar cluster: masing-masing berupa array indeks baris
+  let clusters: number[][] = [];
 
   if (isLargeDataset) {
     // Kelompokkan exact match via hash gabungan kolom
@@ -437,42 +469,111 @@ export function groupSimilarRows(
 
     for (const members of Array.from(hashGroups.values())) {
       if (members.length >= 2) {
-        for (let i = 1; i < members.length; i++) {
-          uf.union(members[0], members[i]);
-        }
+        clusters.push(members);
       }
     }
   } else {
-    // Pembandingan n^2 untuk dataset normal
+    // Prekomputasi pairwise similarity untuk n baris
+    interface PairSim {
+      i: number;
+      j: number;
+      sim: number;
+    }
+    const pairs: PairSim[] = [];
+    const simCache = new Map<string, number>();
+
+    const getSim = (i: number, j: number): number => {
+      const key = i < j ? `${i}_${j}` : `${j}_${i}`;
+      if (simCache.has(key)) return simCache.get(key)!;
+      const res = rowSimilarity(rows[i], rows[j], evaluatedColumns).similarity;
+      simCache.set(key, res);
+      return res;
+    };
+
     for (let i = 0; i < n; i++) {
       for (let j = i + 1; j < n; j++) {
-        const sim = rowSimilarity(rows[i], rows[j], evaluatedColumns);
-        if (sim.similarity >= options.threshold) {
-          uf.union(i, j);
+        const sim = getSim(i, j);
+        if (sim >= threshold) {
+          pairs.push({ i, j, sim });
         }
       }
     }
-  }
 
-  // Kumpulkan anggota per root Union-Find
-  const componentMap = new Map<number, number[]>();
-  for (let i = 0; i < n; i++) {
-    const root = uf.find(i);
-    if (!componentMap.has(root)) componentMap.set(root, []);
-    componentMap.get(root)!.push(i);
-  }
+    // Urutkan pasangan dari similarity tertinggi ke terendah
+    pairs.sort((a, b) => b.sim - a.sim);
 
-  // Filter hanya kelompok yang memiliki minimal 2 anggota
-  const validComponents = Array.from(componentMap.values()).filter(
-    (members) => members.length >= 2
-  );
+    // Complete Linkage: Setiap baris awalnya adalah singleton atau belum tergabung
+    // Array cluster menyimpan anggota [idx1, idx2, ...]
+    // rowToCluster menunjuk baris ke indeks cluster
+    const rowToCluster = new Map<number, number>();
+
+    for (const pair of pairs) {
+      const { i, j } = pair;
+      const cI = rowToCluster.get(i);
+      const cJ = rowToCluster.get(j);
+
+      if (cI === undefined && cJ === undefined) {
+        // Buat cluster baru berisi [i, j]
+        const newClusterIdx = clusters.length;
+        clusters.push([i, j]);
+        rowToCluster.set(i, newClusterIdx);
+        rowToCluster.set(j, newClusterIdx);
+      } else if (cI !== undefined && cJ === undefined) {
+        // j ingin bergabung ke cluster cI.
+        // Syarat complete linkage: similarity(j, k) >= threshold untuk SEMUA k di clusters[cI]
+        const members = clusters[cI];
+        const canJoin = members.every((member) => getSim(j, member) >= threshold);
+        if (canJoin) {
+          members.push(j);
+          rowToCluster.set(j, cI);
+        }
+      } else if (cI === undefined && cJ !== undefined) {
+        // i ingin bergabung ke cluster cJ.
+        const members = clusters[cJ];
+        const canJoin = members.every((member) => getSim(i, member) >= threshold);
+        if (canJoin) {
+          members.push(i);
+          rowToCluster.set(i, cJ);
+        }
+      } else if (cI !== undefined && cJ !== undefined && cI !== cJ) {
+        // Dua cluster ingin digabung.
+        // Syarat complete linkage: setiap elemen cI dan setiap elemen cJ harus >= threshold
+        const membersI = clusters[cI];
+        const membersJ = clusters[cJ];
+        let canMerge = true;
+        for (const mi of membersI) {
+          for (const mj of membersJ) {
+            if (getSim(mi, mj) < threshold) {
+              canMerge = false;
+              break;
+            }
+          }
+          if (!canMerge) break;
+        }
+
+        if (canMerge) {
+          // Gabungkan membersJ ke membersI
+          for (const mj of membersJ) {
+            membersI.push(mj);
+            rowToCluster.set(mj, cI);
+          }
+          clusters[cJ] = []; // Kosongkan cluster yang sudah dimerge
+        }
+      }
+    }
+
+    // Filter cluster yang valid (memiliki minimal 2 anggota)
+    clusters = clusters.filter((c) => c.length >= 2);
+  }
 
   // Urutkan kelompok berdasarkan jumlah anggota terbanyak
-  validComponents.sort((a, b) => b.length - a.length);
+  clusters.sort((a, b) => b.length - a.length);
 
-  validComponents.forEach((members, groupIdx) => {
+  clusters.forEach((members, groupIdx) => {
     // Generate kode kelompok: 'A', 'B', 'C', ..., 'Z', 'AA', dsb.
-    const groupId = String.fromCharCode(65 + (groupIdx % 26)) + (groupIdx >= 26 ? Math.floor(groupIdx / 26) : '');
+    const groupId =
+      String.fromCharCode(65 + (groupIdx % 26)) +
+      (groupIdx >= 26 ? Math.floor(groupIdx / 26) : '');
     const colorInfo = GROUP_COLOR_PALETTE[groupIdx % GROUP_COLOR_PALETTE.length];
 
     // Hitung perbedaan dan kemiripan rata-rata di antara anggota kelompok
@@ -574,7 +675,7 @@ export function analyzeSimilarity(
   columns: string[],
   options: SimilarityOptions
 ): SimilarityAnalysisResult {
-  // Jika Mode Kesamaan tidak aktif
+  // Jika Mode Kesamaan tidak aktif atau data kosong
   if (!options.enabled || rows.length === 0) {
     return {
       level1Columns: [],
@@ -598,6 +699,23 @@ export function analyzeSimilarity(
     options
   );
 
+  // Development Guard: Deteksi anomali jika semua kolom dianggap identik padahal nilainya berbeda
+  if (process.env.NODE_ENV !== 'production' && rows.length >= 2 && columns.length > 0) {
+    if (level1IdenticalColumns.size === columns.length) {
+      // Pastikan apakah memang benar-benar identik
+      for (const col of columns) {
+        const val0 = rows[0][col];
+        for (let i = 1; i < rows.length; i++) {
+          if (rows[i][col] !== val0 && valueKey(rows[i][col]) !== valueKey(val0)) {
+            console.error(
+              `[DEVELOPMENT GUARD] Kolom "${col}" salah dideteksi sebagai Level 1 Identik! Row 0=${String(val0)}, Row ${i}=${String(rows[i][col])}`
+            );
+          }
+        }
+      }
+    }
+  }
+
   // 3. Level 2: Param sama di sebagian baris (nilai berulang)
   const level2Columns = findRepeatedValues(
     rows,
@@ -606,7 +724,7 @@ export function analyzeSimilarity(
     options
   );
 
-  // 4. Level 3: Baris kembar / hampir kembar
+  // 4. Level 3: Baris kembar / hampir kembar (Complete Linkage Clustering)
   const { groups: level3Groups, rowSimilarityMap } = groupSimilarRows(
     rows,
     columns,

@@ -7,6 +7,7 @@ import { ColumnToolbar } from './ColumnToolbar';
 import { DataTable } from './DataTable';
 import { SimilarityToolbar } from './SimilarityToolbar';
 import { SimilarityPanel } from './SimilarityPanel';
+import { DebugSimilarityPanel } from './DebugSimilarityPanel';
 import { useSimilarity } from '@/hooks/useSimilarity';
 import clsx from 'clsx';
 
@@ -40,6 +41,7 @@ export function TableSection({ table, settings, onCompareRows }: TableSectionPro
     clearIgnoredColumns,
     setApplyIgnoredToLevel1And2,
     setSortByGroup,
+    toggleShowRepeatedChips,
   } = useSimilarity(table.path, table.rows, table.columns);
 
   // Handler klik nama param di summary panel untuk scroll horizontal ke kolom dan flash
@@ -175,6 +177,7 @@ export function TableSection({ table, settings, onCompareRows }: TableSectionPro
             onClearIgnored={clearIgnoredColumns}
             onSetApplyToLevel1And2={setApplyIgnoredToLevel1And2}
             onSetSortByGroup={setSortByGroup}
+            onToggleShowRepeatedChips={toggleShowRepeatedChips}
           />
 
           {/* Panel Ringkasan Kesamaan (Level 1, 2, 3) */}
@@ -228,6 +231,14 @@ export function TableSection({ table, settings, onCompareRows }: TableSectionPro
             flashedColumn={flashedColumn}
             flashedRowIndex={flashedRowIndex}
             onScrollToPartnerRow={handleScrollToPartnerRow}
+          />
+
+          {/* Panel Debug jika URL ?debug=1 */}
+          <DebugSimilarityPanel
+            rows={table.rows}
+            columns={table.columns}
+            options={similarityOptions}
+            analysis={similarityAnalysis}
           />
 
           {/* Floating Action Bar jika 2 atau lebih baris dipilih */}

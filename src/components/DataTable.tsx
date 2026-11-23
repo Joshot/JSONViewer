@@ -66,6 +66,19 @@ export function DataTable({
   const [pageSize, setPageSize] = useState<number>(rows.length > 500 ? 50 : 100);
   const [currentPage, setCurrentPage] = useState<number>(1);
 
+  // Auto-compact density di layar mobile (< 640px)
+  const [isMobileScreen, setIsMobileScreen] = useState(false);
+  useEffect(() => {
+    const handleResize = () => {
+      setIsMobileScreen(window.innerWidth < 640);
+    };
+    handleResize();
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
+
+  const effectiveDensity: Density = isMobileScreen ? 'compact' : density;
+
   // State untuk highlighting sel bernilai sama pada level 2 saat diklik
   const [activeCellHighlight, setActiveCellHighlight] = useState<{
     col: string;
@@ -187,14 +200,14 @@ export function DataTable({
     return sortedRows.slice(start, start + pageSize);
   }, [sortedRows, currentPage, pageSize, isAllPages]);
 
-  // Header background colors by accent
+  // Header background colors by accent (tenang & netral, sedikit saturasi)
   const accentHeaderBg: Record<ColorAccent, string> = {
-    indigo: 'bg-indigo-50/80 dark:bg-indigo-950/40 text-indigo-900 dark:text-indigo-200 border-indigo-200/60 dark:border-indigo-800/60',
-    emerald: 'bg-emerald-50/80 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-200 border-emerald-200/60 dark:border-emerald-800/60',
-    amber: 'bg-amber-50/80 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200 border-amber-200/60 dark:border-amber-800/60',
-    rose: 'bg-rose-50/80 dark:bg-rose-950/40 text-rose-900 dark:text-rose-200 border-rose-200/60 dark:border-rose-800/60',
-    sky: 'bg-sky-50/80 dark:bg-sky-950/40 text-sky-900 dark:text-sky-200 border-sky-200/60 dark:border-sky-800/60',
-    violet: 'bg-violet-50/80 dark:bg-violet-950/40 text-violet-900 dark:text-violet-200 border-violet-200/60 dark:border-violet-800/60',
+    indigo: 'bg-slate-100/90 dark:bg-slate-800/90 text-slate-800 dark:text-slate-100 border-b border-slate-200 dark:border-slate-700',
+    emerald: 'bg-slate-100/90 dark:bg-slate-800/90 text-slate-800 dark:text-slate-100 border-b border-slate-200 dark:border-slate-700',
+    amber: 'bg-slate-100/90 dark:bg-slate-800/90 text-slate-800 dark:text-slate-100 border-b border-slate-200 dark:border-slate-700',
+    rose: 'bg-slate-100/90 dark:bg-slate-800/90 text-slate-800 dark:text-slate-100 border-b border-slate-200 dark:border-slate-700',
+    sky: 'bg-slate-100/90 dark:bg-slate-800/90 text-slate-800 dark:text-slate-100 border-b border-slate-200 dark:border-slate-700',
+    violet: 'bg-slate-100/90 dark:bg-slate-800/90 text-slate-800 dark:text-slate-100 border-b border-slate-200 dark:border-slate-700',
   };
 
   const isAllPageSelected =
@@ -211,32 +224,30 @@ export function DataTable({
   };
 
   const isSimilarityActive = Boolean(similarityOptions?.enabled);
-  const paddingClass = density === 'comfortable' ? 'px-3 py-2' : 'px-2.5 py-1 text-xs';
+  const showRepeatedChips = Boolean(similarityOptions?.showRepeatedChips);
+  const paddingClass = effectiveDensity === 'comfortable' ? 'px-3 py-2.5' : 'px-2 py-1.5 text-xs';
 
   return (
-    <div className="w-full flex flex-col">
-      {/* Container Tabel dengan Sticky Header & Horizontal Scroll */}
+    <div className="w-full flex flex-col min-w-0">
+      {/* Container Tabel Card dengan Sticky Header & Horizontal Scroll yang Terisolasi */}
       <div
         ref={tableContainerRef}
-        className="overflow-x-auto max-h-[680px] overflow-y-auto relative border-b border-slate-200/80 dark:border-slate-800"
+        className="w-full overflow-x-auto max-h-[640px] overflow-y-auto relative border-b border-slate-200/80 dark:border-slate-800"
       >
-        <table className="min-w-full border-collapse text-left">
+        <table className="w-full border-collapse text-left min-w-full">
           {/* Table Header */}
-          <thead className="sticky top-0 z-20 shadow-sm backdrop-blur-md">
-            <tr className={clsx('border-b text-[11px] uppercase tracking-wider font-semibold', accentHeaderBg[colorAccent])}>
+          <thead className="sticky top-0 z-20 shadow-xs">
+            <tr className={clsx('text-[11px] uppercase tracking-wider font-semibold', accentHeaderBg[colorAccent])}>
               {/* Kolom Sticky Pertama: Checkbox & # */}
               <th
-                className={clsx(
-                  'sticky left-0 z-30 bg-inherit backdrop-blur-md border-r border-slate-200/60 dark:border-slate-800/60 px-3 py-2.5 w-14 select-none',
-                  accentHeaderBg[colorAccent]
-                )}
+                className="sticky left-0 z-30 bg-slate-100 dark:bg-slate-800 border-r border-slate-200 dark:border-slate-700 px-3 py-2.5 w-14 min-w-[56px] select-none"
               >
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 min-h-[24px]">
                   <input
                     type="checkbox"
                     checked={isAllPageSelected}
                     onChange={handleToggleSelectAllPage}
-                    className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 w-3.5 h-3.5 cursor-pointer"
+                    className="rounded border-slate-300 dark:border-slate-600 text-indigo-600 focus:ring-indigo-500 w-4 h-4 cursor-pointer"
                     title="Pilih semua baris di halaman ini"
                   />
                   <span className="font-mono text-slate-400">#</span>
@@ -246,10 +257,7 @@ export function DataTable({
               {/* Kolom Sticky Kedua: Kesamaan Baris (Level 3) saat Mode Kesamaan Aktif */}
               {isSimilarityActive && (
                 <th
-                  className={clsx(
-                    'sticky left-14 z-30 bg-inherit backdrop-blur-md border-r border-slate-200/60 dark:border-slate-800/60 px-3 py-2.5 whitespace-nowrap select-none min-w-[120px]',
-                    accentHeaderBg[colorAccent]
-                  )}
+                  className="sticky left-14 z-30 bg-slate-100 dark:bg-slate-800 border-r border-slate-200 dark:border-slate-700 px-3 py-2.5 whitespace-nowrap select-none min-w-[110px]"
                 >
                   <span className="text-[10px] tracking-wider font-bold text-slate-500 dark:text-slate-400">
                     KESAMAAN
@@ -273,10 +281,11 @@ export function DataTable({
                     data-col-id={col}
                     onClick={() => handleSort(col)}
                     className={clsx(
-                      'px-3 py-2.5 cursor-pointer select-none transition-all border-r border-slate-200/30 dark:border-slate-800/30 last:border-r-0 whitespace-nowrap',
+                      'px-3 py-2.5 cursor-pointer select-none transition-colors border-r border-slate-200/50 dark:border-slate-700/50 last:border-r-0 whitespace-nowrap',
                       isDimmed && 'opacity-40 grayscale',
                       highlightDiffColumns && isDivergent && 'bg-amber-100/60 dark:bg-amber-950/60 font-bold text-amber-900 dark:text-amber-200',
-                      isLevel1Identical && 'border-b-2 border-emerald-500 bg-emerald-100/40 dark:bg-emerald-950/40',
+                      // Level 1: tanda subtle pada header (bukan warna norak mencolok)
+                      isLevel1Identical && 'bg-emerald-50/70 dark:bg-emerald-950/30 border-b-2 border-emerald-500',
                       isFlashed && 'bg-emerald-200 dark:bg-emerald-800 ring-2 ring-emerald-500 animate-pulse'
                     )}
                   >
@@ -284,7 +293,7 @@ export function DataTable({
                       <div className="flex items-center gap-1.5">
                         {isLevel1Identical && <IdenticalColumnBadge />}
                         {isIgnored && <IgnoredColumnBadge />}
-                        <span>{col}</span>
+                        <span className="font-semibold">{col}</span>
                       </div>
                       <span className="text-slate-400">
                         {isSorted ? (
@@ -306,11 +315,11 @@ export function DataTable({
             {/* Baris Filter Per Kolom (bila diaktifkan) */}
             {showColumnFilters && (
               <tr className="bg-slate-50 dark:bg-slate-900/90 border-b border-slate-200 dark:border-slate-800">
-                <th className="sticky left-0 z-30 bg-inherit border-r border-slate-200/60 dark:border-slate-800/60 px-2 py-1 text-center">
+                <th className="sticky left-0 z-30 bg-slate-50 dark:bg-slate-900 border-r border-slate-200/60 dark:border-slate-800/60 px-2 py-1 text-center">
                   <SlidersHorizontal className="w-3 h-3 mx-auto text-slate-400" />
                 </th>
                 {isSimilarityActive && (
-                  <th className="sticky left-14 z-30 bg-inherit border-r border-slate-200/60 dark:border-slate-800/60 px-2 py-1" />
+                  <th className="sticky left-14 z-30 bg-slate-50 dark:bg-slate-900 border-r border-slate-200/60 dark:border-slate-800/60 px-2 py-1" />
                 )}
                 {visibleColumns.map((col) => (
                   <th key={col} className="px-2 py-1 border-r border-slate-200/30 dark:border-slate-800/30 last:border-r-0">
@@ -359,7 +368,7 @@ export function DataTable({
                     onClick={() => onToggleSelectRow(originalIndex)}
                     style={
                       rowSimInfo?.group
-                        ? { borderLeft: `4px solid ${rowSimInfo.group.colorHex}` }
+                        ? { borderLeft: `3px solid ${rowSimInfo.group.colorHex}` }
                         : undefined
                     }
                     className={clsx(
@@ -378,18 +387,18 @@ export function DataTable({
                         onToggleSelectRow(originalIndex);
                       }}
                       className={clsx(
-                        'sticky left-0 z-10 border-r border-slate-200/50 dark:border-slate-800/50 px-3 py-2 text-xs font-mono select-none transition-colors',
+                        'sticky left-0 z-10 border-r border-slate-200/60 dark:border-slate-800/60 px-3 py-2 text-xs font-mono select-none transition-colors w-14 min-w-[56px]',
                         isSelected
                           ? 'bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300'
                           : 'bg-white dark:bg-slate-900 group-hover:bg-slate-50 dark:group-hover:bg-slate-850 text-slate-400'
                       )}
                     >
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2 min-h-[28px] sm:min-h-0">
                         <input
                           type="checkbox"
                           checked={isSelected}
                           onChange={() => onToggleSelectRow(originalIndex)}
-                          className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 w-3.5 h-3.5 cursor-pointer"
+                          className="rounded border-slate-300 dark:border-slate-600 text-indigo-600 focus:ring-indigo-500 w-4 h-4 cursor-pointer"
                         />
                         <span className="tabular-nums">{originalIndex + 1}</span>
                       </div>
@@ -400,7 +409,7 @@ export function DataTable({
                       <td
                         onClick={(e) => e.stopPropagation()}
                         className={clsx(
-                          'sticky left-14 z-10 border-r border-slate-200/50 dark:border-slate-800/50 px-3 py-2 text-xs transition-colors whitespace-nowrap',
+                          'sticky left-14 z-10 border-r border-slate-200/60 dark:border-slate-800/60 px-3 py-2 text-xs transition-colors whitespace-nowrap min-w-[110px]',
                           isSelected
                             ? 'bg-indigo-50 dark:bg-indigo-950'
                             : 'bg-white dark:bg-slate-900 group-hover:bg-slate-50 dark:group-hover:bg-slate-850'
@@ -422,11 +431,11 @@ export function DataTable({
                       const isDivergent = divergentColumns.has(col);
                       const isDimmed = highlightDiffColumns && !isDivergent;
 
-                      // Level 1: Latar hijau lembut jika sama di semua baris
+                      // Level 1: Latar hijau sangat halus jika sama di semua baris
                       const isLevel1Identical =
                         isSimilarityActive && similarityAnalysis?.level1IdenticalColumns.has(col);
 
-                      // Level 2: Chip warna jika nilai berulang pada sebagian baris
+                      // Level 2: Nilai berulang pada sebagian baris
                       const level2Col = isSimilarityActive ? similarityAnalysis?.level2Columns.get(col) : undefined;
                       const level2ChipColor = level2Col?.cellColors.get(originalIndex);
                       const level2Tooltip = level2Col?.cellTooltips.get(originalIndex);
@@ -437,13 +446,16 @@ export function DataTable({
                         activeCellHighlight.col === col &&
                         activeCellHighlight.vKey === vKey;
 
+                      // Tampilkan chip warna hanya jika opsi showRepeatedChips aktif ATAU jika sel sedang diklik
+                      const shouldRenderChip =
+                        level2ChipColor && (showRepeatedChips || isMatchingActiveCell);
+
                       return (
                         <td
                           key={col}
                           onClick={(e) => {
                             if (level2ChipColor) {
                               e.stopPropagation();
-                              // Cari baris partner yang punya nilai sama di kolom ini
                               const grp = level2Col?.repeatedGroups.find((g) => g.valueKey === vKey);
                               if (
                                 activeCellHighlight &&
@@ -464,17 +476,17 @@ export function DataTable({
                             paddingClass,
                             'border-r border-slate-100 dark:border-slate-800/40 last:border-r-0 whitespace-nowrap transition-colors',
                             isDimmed && 'opacity-50',
-                            isLevel1Identical && 'bg-emerald-50/40 dark:bg-emerald-950/20',
+                            isLevel1Identical && 'bg-emerald-50/20 dark:bg-emerald-950/10',
                             isMatchingActiveCell && 'ring-2 ring-indigo-500 bg-indigo-100/50 dark:bg-indigo-950/60 font-semibold'
                           )}
                         >
-                          {level2ChipColor ? (
+                          {shouldRenderChip ? (
                             <div
                               title={level2Tooltip}
                               className={clsx(
                                 'inline-block px-2 py-0.5 rounded text-xs transition-all cursor-pointer',
                                 level2ChipColor,
-                                isMatchingActiveCell && 'shadow-md scale-102'
+                                isMatchingActiveCell && 'shadow-xs scale-102 font-bold ring-1 ring-indigo-500'
                               )}
                             >
                               <CellRenderer
@@ -484,11 +496,18 @@ export function DataTable({
                               />
                             </div>
                           ) : (
-                            <CellRenderer
-                              value={row[col]}
-                              columnName={col}
-                              settings={settings}
-                            />
+                            <div
+                              title={level2Tooltip}
+                              className={clsx(
+                                level2ChipColor && 'cursor-pointer hover:underline decoration-dashed decoration-indigo-400'
+                              )}
+                            >
+                              <CellRenderer
+                                value={row[col]}
+                                columnName={col}
+                                settings={settings}
+                              />
+                            </div>
                           )}
                         </td>
                       );
@@ -502,8 +521,8 @@ export function DataTable({
       </div>
 
       {/* Footer & Pagination */}
-      <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 bg-slate-50/50 dark:bg-slate-900/40 text-xs text-slate-500 dark:text-slate-400">
-        <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 bg-slate-50/60 dark:bg-slate-900/40 text-xs text-slate-500 dark:text-slate-400">
+        <div className="flex items-center gap-2 flex-wrap">
           <span>
             Menampilkan{' '}
             <span className="font-semibold text-slate-700 dark:text-slate-300">
@@ -527,7 +546,7 @@ export function DataTable({
         {/* Paginator */}
         <div className="flex items-center gap-3">
           <div className="flex items-center gap-1.5">
-            <span>Baris per halaman:</span>
+            <span className="hidden sm:inline">Baris/halaman:</span>
             <select
               value={pageSize}
               onChange={(e) => {
@@ -548,7 +567,7 @@ export function DataTable({
               <button
                 disabled={currentPage <= 1}
                 onClick={() => setCurrentPage((p) => Math.max(p - 1, 1))}
-                className="p-1 rounded border border-slate-200 dark:border-slate-700 disabled:opacity-30 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                className="p-1.5 sm:p-1 min-w-[36px] sm:min-w-0 min-h-[36px] sm:min-h-0 flex items-center justify-center rounded border border-slate-200 dark:border-slate-700 disabled:opacity-30 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
                 title="Halaman sebelumnya"
               >
                 <ChevronLeft className="w-4 h-4" />
@@ -559,7 +578,7 @@ export function DataTable({
               <button
                 disabled={currentPage >= totalPages}
                 onClick={() => setCurrentPage((p) => Math.min(p + 1, totalPages))}
-                className="p-1 rounded border border-slate-200 dark:border-slate-700 disabled:opacity-30 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                className="p-1.5 sm:p-1 min-w-[36px] sm:min-w-0 min-h-[36px] sm:min-h-0 flex items-center justify-center rounded border border-slate-200 dark:border-slate-700 disabled:opacity-30 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
                 title="Halaman berikutnya"
               >
                 <ChevronRight className="w-4 h-4" />

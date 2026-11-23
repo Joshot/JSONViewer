@@ -168,7 +168,7 @@ export function JsonInput({
           {/* Action buttons */}
           <button
             onClick={() => onParse()}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 rounded-lg shadow-sm shadow-indigo-600/20 transition-colors"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 rounded-lg shadow-sm shadow-indigo-600/20 transition-colors min-h-[36px]"
           >
             <Play className="w-3.5 h-3.5 fill-current" />
             Parse
@@ -177,7 +177,7 @@ export function JsonInput({
           <button
             onClick={handleFormat}
             disabled={!value}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-lg disabled:opacity-40 transition-colors"
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-lg disabled:opacity-40 transition-colors min-h-[36px]"
             title="Format / Pretty Print"
           >
             <Sparkles className="w-3.5 h-3.5 text-indigo-500" />
@@ -187,7 +187,7 @@ export function JsonInput({
           <button
             onClick={handleMinify}
             disabled={!value}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-lg disabled:opacity-40 transition-colors"
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-lg disabled:opacity-40 transition-colors min-h-[36px]"
             title="Minify JSON"
           >
             <Minimize2 className="w-3.5 h-3.5" />
@@ -204,7 +204,7 @@ export function JsonInput({
 
           <button
             onClick={() => fileInputRef.current?.click()}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-lg transition-colors"
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-lg transition-colors min-h-[36px]"
             title="Upload File .json"
           >
             <Upload className="w-3.5 h-3.5" />
@@ -213,7 +213,7 @@ export function JsonInput({
 
           <button
             onClick={onLoadSample}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/40 hover:bg-indigo-100 dark:hover:bg-indigo-950/70 border border-indigo-200/60 dark:border-indigo-800/60 rounded-lg transition-colors"
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/40 hover:bg-indigo-100 dark:hover:bg-indigo-950/70 border border-indigo-200/60 dark:border-indigo-800/60 rounded-lg transition-colors min-h-[36px]"
             title="Muat Data Contoh SAP PO/GRPO"
           >
             <FileJson className="w-3.5 h-3.5" />
@@ -223,7 +223,7 @@ export function JsonInput({
           {value && (
             <button
               onClick={onClear}
-              className="p-1.5 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg transition-colors"
+              className="p-2 min-w-[36px] min-h-[36px] flex items-center justify-center text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg transition-colors"
               title="Clear text"
             >
               <Trash2 className="w-3.5 h-3.5" />
@@ -233,7 +233,7 @@ export function JsonInput({
           {isCollapsible && (
             <button
               onClick={() => setIsCollapsed(!isCollapsed)}
-              className="ml-1 p-1.5 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors"
+              className="ml-1 p-2 min-w-[36px] min-h-[36px] flex items-center justify-center text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors"
               title={isCollapsed ? 'Tampilkan Input JSON' : 'Sembunyikan Input JSON'}
             >
               {isCollapsed ? <ChevronDown className="w-4 h-4" /> : <ChevronUp className="w-4 h-4" />}
@@ -262,9 +262,9 @@ export function JsonInput({
               onChange={(e) => onChange(e.target.value)}
               onPaste={handlePaste}
               placeholder='Paste JSON di sini atau drag & drop file .json... (Contoh: { "items": [...] })'
-              rows={isCollapsible ? 6 : 10}
+              rows={isCollapsible ? 5 : 8}
               className={clsx(
-                'w-full p-3 font-mono text-xs rounded-lg border bg-slate-50/70 dark:bg-slate-950/70 text-slate-800 dark:text-slate-200 placeholder:text-slate-400 dark:placeholder:text-slate-600 focus:outline-none focus:ring-2 focus:ring-indigo-500/40 transition-all resize-y',
+                'w-full min-h-[160px] max-h-[50vh] p-3 font-mono text-xs rounded-lg border bg-slate-50/70 dark:bg-slate-950/70 text-slate-800 dark:text-slate-200 placeholder:text-slate-400 dark:placeholder:text-slate-600 focus:outline-none focus:ring-2 focus:ring-indigo-500/40 transition-all resize-y',
                 error
                   ? 'border-rose-400 dark:border-rose-600 focus:border-rose-500'
                   : 'border-slate-200 dark:border-slate-800 focus:border-indigo-500'

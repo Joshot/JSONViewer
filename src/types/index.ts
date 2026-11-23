@@ -129,6 +129,7 @@ export interface SimilarityOptions {
   ignoredColumns: string[];      // daftar kolom yang diabaikan di Level 3
   applyIgnoredToLevel1And2: boolean; // default false
   sortByGroup: boolean;          // default false
+  showRepeatedChips?: boolean;   // default false (FASE 4: kurangi kebisingan warna)
 }
 
 export interface SimilarityAnalysisResult {
