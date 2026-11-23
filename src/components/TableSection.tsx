@@ -1,10 +1,13 @@
 'use client';
 
 import React, { useState } from 'react';
-import { ChevronDown, ChevronRight, Table, Layers } from 'lucide-react';
+import { ChevronDown, ChevronRight, Layers } from 'lucide-react';
 import { AppSettings, ColorAccent, Density, DetectedTable } from '@/types';
 import { ColumnToolbar } from './ColumnToolbar';
 import { DataTable } from './DataTable';
+import { SimilarityToolbar } from './SimilarityToolbar';
+import { SimilarityPanel } from './SimilarityPanel';
+import { useSimilarity } from '@/hooks/useSimilarity';
 import clsx from 'clsx';
 
 interface TableSectionProps {
@@ -21,6 +24,43 @@ export function TableSection({ table, settings, onCompareRows }: TableSectionPro
   const [highlightDiffColumns, setHighlightDiffColumns] = useState(false);
   const [density, setDensity] = useState<Density>(settings.density);
   const [selectedRowIndices, setSelectedRowIndices] = useState<number[]>([]);
+
+  // State flash efek animasi
+  const [flashedColumn, setFlashedColumn] = useState<string | null>(null);
+  const [flashedRowIndex, setFlashedRowIndex] = useState<number | null>(null);
+
+  // Hook Kesamaan Data (Similarity Marking)
+  const {
+    options: similarityOptions,
+    analysisResult: similarityAnalysis,
+    toggleEnabled: toggleSimilarityEnabled,
+    setThreshold: setSimilarityThreshold,
+    toggleIgnoredColumn,
+    applyAutoIgnoredColumns,
+    clearIgnoredColumns,
+    setApplyIgnoredToLevel1And2,
+    setSortByGroup,
+  } = useSimilarity(table.path, table.rows, table.columns);
+
+  // Handler klik nama param di summary panel untuk scroll horizontal ke kolom dan flash
+  const handleScrollToColumn = (col: string) => {
+    // Pastikan kolom tersebut terlihat
+    if (!visibleColumns.includes(col)) {
+      setVisibleColumns((prev) => [...prev, col]);
+    }
+    setFlashedColumn(col);
+    setTimeout(() => {
+      setFlashedColumn(null);
+    }, 1500);
+  };
+
+  // Handler scroll ke baris partner dan flash baris
+  const handleScrollToPartnerRow = (rowIndex: number) => {
+    setFlashedRowIndex(rowIndex);
+    setTimeout(() => {
+      setFlashedRowIndex(null);
+    }, 1500);
+  };
 
   // Kolom show/hide handlers
   const handleToggleColumn = (col: string) => {
@@ -120,9 +160,36 @@ export function TableSection({ table, settings, onCompareRows }: TableSectionPro
         </div>
       </div>
 
-      {/* Konten Section (Toolbar + Tabel) */}
+      {/* Konten Section (Toolbar + Kesamaan + Tabel) */}
       {!isCollapsed && (
         <>
+          {/* Toolbar Kesamaan Data (Switch, Slider, Dropdown Abaikan, Legenda) */}
+          <SimilarityToolbar
+            options={similarityOptions}
+            allColumns={table.columns}
+            autoUniqueColumns={similarityAnalysis.autoUniqueColumns}
+            onToggleEnabled={toggleSimilarityEnabled}
+            onSetThreshold={setSimilarityThreshold}
+            onToggleIgnoredColumn={toggleIgnoredColumn}
+            onApplyAutoIgnored={applyAutoIgnoredColumns}
+            onClearIgnored={clearIgnoredColumns}
+            onSetApplyToLevel1And2={setApplyIgnoredToLevel1And2}
+            onSetSortByGroup={setSortByGroup}
+          />
+
+          {/* Panel Ringkasan Kesamaan (Level 1, 2, 3) */}
+          {similarityOptions.enabled && (
+            <SimilarityPanel
+              analysis={similarityAnalysis}
+              tableTitle={table.title}
+              rows={table.rows}
+              settings={settings}
+              onScrollToColumn={handleScrollToColumn}
+              onCompareRows={onCompareRows}
+            />
+          )}
+
+          {/* Toolbar Standar Kolom (Search, Show/Hide Kolom, Density, Export) */}
           <ColumnToolbar
             tableTitle={table.title}
             allColumns={table.columns}
@@ -141,6 +208,7 @@ export function TableSection({ table, settings, onCompareRows }: TableSectionPro
             currentRows={table.rows}
           />
 
+          {/* Tabel Inti */}
           <DataTable
             rows={table.rows}
             columns={table.columns}
@@ -155,6 +223,11 @@ export function TableSection({ table, settings, onCompareRows }: TableSectionPro
             onToggleSelectRow={handleToggleSelectRow}
             onSelectAllRows={handleSelectAllRows}
             onClearSelectedRows={handleClearSelectedRows}
+            similarityAnalysis={similarityAnalysis}
+            similarityOptions={similarityOptions}
+            flashedColumn={flashedColumn}
+            flashedRowIndex={flashedRowIndex}
+            onScrollToPartnerRow={handleScrollToPartnerRow}
           />
 
           {/* Floating Action Bar jika 2 atau lebih baris dipilih */}

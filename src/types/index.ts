@@ -74,3 +74,70 @@ export interface ToastMessage {
   message: string;
   type: 'success' | 'error' | 'info';
 }
+
+/* =========================================================================
+   Tipe Data untuk Fitur Kesamaan Data (Similarity Marking)
+   ========================================================================= */
+
+export interface ColumnSimilarityLevel1 {
+  column: string;
+  isIdentical: boolean;
+  hasKeyInAllRows: boolean;
+  sampleValue: unknown;
+  isNull: boolean;
+  valueKey: string;
+}
+
+export interface RepeatedValueGroup {
+  valueKey: string;
+  value: unknown;
+  rowIndices: number[]; // indeks baris (0-based)
+  colorClass: string;   // kelas warna chip Tailwind
+}
+
+export interface ColumnSimilarityLevel2 {
+  column: string;
+  repeatedGroups: RepeatedValueGroup[];
+  cellColors: Map<number, string>;    // rowIndex -> kelas warna chip
+  cellTooltips: Map<number, string>;  // rowIndex -> tooltip teks
+}
+
+export interface RowSimilarityGroup {
+  groupId: string;             // 'A', 'B', 'C', dsb.
+  colorHex: string;            // warna strip
+  colorBadgeClass: string;     // kelas badge warna
+  rowIndices: number[];        // baris yang tergabung dalam kelompok
+  isExact: boolean;            // true jika 100% sama
+  similarityPercent: number;   // persentase kemiripan
+  matchingFieldCount: number;  // jumlah field yang sama
+  totalFieldCount: number;     // total field yang dihitung
+  differentFields: string[];   // daftar field yang berbeda
+}
+
+export interface RowSimilarityInfo {
+  rowIndex: number;
+  group?: RowSimilarityGroup;
+  partnerRowIndices: number[];
+  differentFields: string[];
+  isExact: boolean;
+  similarityPercent: number;
+}
+
+export interface SimilarityOptions {
+  enabled: boolean;
+  threshold: number;             // ambang batas kemiripan (0.50 s.d 1.00, default 0.90)
+  ignoredColumns: string[];      // daftar kolom yang diabaikan di Level 3
+  applyIgnoredToLevel1And2: boolean; // default false
+  sortByGroup: boolean;          // default false
+}
+
+export interface SimilarityAnalysisResult {
+  level1Columns: ColumnSimilarityLevel1[];
+  level1IdenticalColumns: Set<string>;
+  level1NullColumns: Set<string>;
+  level2Columns: Map<string, ColumnSimilarityLevel2>;
+  level3Groups: RowSimilarityGroup[];
+  rowSimilarityMap: Map<number, RowSimilarityInfo>;
+  autoUniqueColumns: string[];   // kolom yang selalu unik terdeteksi otomatis
+  orderedRowIndices: number[];   // urutan baris hasil sort kelompok jika aktif
+}

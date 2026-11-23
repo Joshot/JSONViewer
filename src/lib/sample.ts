@@ -1,6 +1,8 @@
 /**
- * Data contoh untuk demonstrasi fitur JSONVIEWER.
- * Berisi string tanggal ISO, angka besar, status, null, dan JSON-in-string di field "Meta".
+ * Data contoh untuk demonstrasi fitur JSONVIEWER dan Kesamaan Data (Similarity Marking).
+ * Berisi 4 baris data SAP PO/GRPO untuk menguji Level 1 (param sama di semua baris),
+ * Level 2 (nilai berulang pada sebagian baris seperti PlanETA), dan
+ * Level 3 (kelompok baris kembar / hampir kembar).
  */
 export const SAMPLE_JSON = `{
   "ReturnStatus": "Success",
@@ -29,8 +31,7 @@ export const SAMPLE_JSON = `{
       "ActualETA": "2025-08-21T00:00:00",
       "ActualETD": "2025-08-21T00:00:00",
       "PODate": "2025-04-08T00:00:00",
-      "PODlvDate": "2025-08-21T00:00:00",
-      "Meta": "{\\"source\\":\\"SAP\\",\\"tags\\":[\\"qc\\",\\"packaging\\"],\\"checkedAt\\":\\"2025-08-19T10:30:00\\"}"
+      "PODlvDate": "2025-08-21T00:00:00"
     },
     {
       "GRPONo": 251007785,
@@ -56,12 +57,38 @@ export const SAMPLE_JSON = `{
       "ActualETA": "2025-08-21T00:00:00",
       "ActualETD": "2025-08-21T00:00:00",
       "PODate": "2025-04-08T00:00:00",
-      "PODlvDate": "2025-08-21T00:00:00",
-      "Meta": "{\\"source\\":\\"SAP\\",\\"tags\\":[\\"qc\\"],\\"checkedAt\\":\\"2025-08-19T11:00:00\\"}"
+      "PODlvDate": "2025-08-21T00:00:00"
     },
     {
       "GRPONo": 251007869,
       "DocEntryGRPO": 121538,
+      "GRPODate": "2025-08-22T00:00:00",
+      "PONo": "251000814",
+      "DocEntryPO": 26561,
+      "LineNumGRPO": 0,
+      "LineNumPO": 1,
+      "ItemCode": "PM00179",
+      "ItemDescription": "BTL BA 20 BARU",
+      "Quantity": 289800.0,
+      "POQuantity": 579600.0,
+      "POOpenQty": 0.0,
+      "UoM": "PCS",
+      "QCStatus": "Not OK",
+      "NoRetur/OOS": null,
+      "SIKNo": null,
+      "ReturnDate": null,
+      "ReturnQty": null,
+      "ReturnRemarks": null,
+      "PlanETA": "2025-09-15T00:00:00",
+      "PlanETD": "2025-08-22T00:00:00",
+      "ActualETA": "2025-08-22T00:00:00",
+      "ActualETD": "2025-08-22T00:00:00",
+      "PODate": "2025-04-08T00:00:00",
+      "PODlvDate": "2025-08-22T00:00:00"
+    },
+    {
+      "GRPONo": 251007870,
+      "DocEntryGRPO": 121539,
       "GRPODate": "2025-08-22T00:00:00",
       "PONo": "251000814",
       "DocEntryPO": 26561,
